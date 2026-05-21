@@ -13,6 +13,11 @@ function App() {
   const [message, setMessage] = useState('');
   const [targetWord, setTargetWord] = useState('');
   const [showModal, setShowModal] = useState(false);
+  
+  // 1. Estados adicionados para Modo Dark e Estatísticas
+  const [darkMode, setDarkMode] = useState(false);
+  const [wins, setWins] = useState(0);
+  const [losses, setLosses] = useState(0);
 
   const initGame = () => {
     setTargetWord(getRandomWord());
@@ -48,22 +53,18 @@ function App() {
       }
     } else if (key === 'Backspace') {
       if (currentCell > 0 && cells[currentRow][currentCell - 1] !== '') {
-        // Remove a letra da posição anterior
         const newCells = [...cells];
         newCells[currentRow][currentCell - 1] = '';
         setCells(newCells);
         setCurrentCell(currentCell - 1);
       } else if (currentCell > 0 && cells[currentRow][currentCell - 1] === '') {
-        // Se a célula atual está vazia, volta para a anterior
         setCurrentCell(currentCell - 1);
       }
     } else if (/^[A-Za-z]$/.test(key) && currentCell < 5) {
-      // Adiciona a letra apenas se houver espaço
       const newCells = [...cells];
       newCells[currentRow][currentCell] = key.toUpperCase();
       setCells(newCells);
 
-      // Move para a próxima célula se não for a última
       if (currentCell < 4) {
         setCurrentCell(currentCell + 1);
       }
@@ -74,7 +75,6 @@ function App() {
     const guess = cells[currentRow].map(cell => cell.toUpperCase()).join('');
 
     if (guess === targetWord) {
-      // Palavra correta, atualizar estado para mostrar vitória
       setCellsStatus(prevStatus => {
         const newStatus = [...prevStatus];
         newStatus[currentRow] = Array(5).fill('right');
@@ -82,29 +82,28 @@ function App() {
       });
       setMessage('Acertou!');
       setGameOver(true);
+      
+      // 2. Incrementa vitória
+      setWins(prev => prev + 1);
 
-      // Reiniciar o jogo após 2 segundos
       setTimeout(initGame, 2000);
     } else {
-      // Palavra incorreta, atualizar o status das células
       let guessStatus = Array(5).fill('wrong');
       const targetLetters = targetWord.split('');
 
-      // Primeiro passo: verificar letras corretas
       for (let i = 0; i < 5; i++) {
         if (cells[currentRow][i].toUpperCase() === targetLetters[i]) {
           guessStatus[i] = 'right';
-          targetLetters[i] = null; // Marcar como verificada
+          targetLetters[i] = null;
         }
       }
 
-      // Segundo passo: verificar letras no lugar errado
       for (let i = 0; i < 5; i++) {
         if (guessStatus[i] !== 'right') {
           const index = targetLetters.indexOf(cells[currentRow][i].toUpperCase());
           if (index !== -1) {
             guessStatus[i] = 'place';
-            targetLetters[index] = null; // Marcar como verificada
+            targetLetters[index] = null;
           }
         }
       }
@@ -115,13 +114,9 @@ function App() {
         return newStatus;
       });
 
-      // Atualizar letras usadas
       const newUsedLetters = new Set(usedLetters);
       cells[currentRow].forEach((letter, index) => {
-        // Só adiciona se for completamente errada (status 'wrong')
-        // E não está em nenhuma posição da palavra alvo
         if (guessStatus[index] === 'wrong') {
-          // Verifica se a letra não aparece em nenhuma posição da palavra alvo
           if (!targetWord.includes(letter.toUpperCase())) {
             newUsedLetters.add(letter.toUpperCase());
           }
@@ -129,15 +124,15 @@ function App() {
       });
       setUsedLetters(newUsedLetters);
 
-      // Verificar condição de derrota
       if (currentRow === 5) {
         setMessage(`Tente novamente! A palavra era ${targetWord}`);
         setGameOver(true);
+        
+        // 3. Incrementa derrota
+        setLosses(prev => prev + 1);
 
-        // Reiniciar o jogo após 2 segundos
         setTimeout(initGame, 2000);
       } else {
-        // Passar para a próxima linha
         setCurrentRow(currentRow + 1);
         setCurrentCell(0);
       }
@@ -145,7 +140,7 @@ function App() {
   };
 
   useEffect(() => {
-    initGame(); // Inicializa o jogo quando o componente é montado
+    initGame();
   }, []);
 
   useEffect(() => {
@@ -160,10 +155,28 @@ function App() {
     };
   }, [currentRow, currentCell, gameOver, cells]);
 
+  // 4. Cálculo da porcentagem de vitórias baseado no total de jogos
+  const totalGames = wins + losses;
+  const winPercentage = totalGames > 0 ? Math.round((wins / totalGames) * 100) : 0;
+
   return (
-    <div className="container">
+    // 5. Inserida classe condicional 'dark-mode' na div principal
+    <div className={`container ${darkMode ? 'dark-mode' : ''}`}>
+      <div className="header-actions">
+        <button className="theme-btn" onClick={() => setDarkMode(!darkMode)}>
+          {darkMode ? '☀️ Modo Claro' : '🌙 Modo Escuro'}
+        </button>
+      </div>
+
       <h1>Termo Clone</h1>
       <p>{targetWord}</p>
+
+      {/* 6. Painel de Estatísticas adicionado */}
+      <div className="stats-container">
+        <span>Vitórias: {wins} ({winPercentage}%)</span>
+        <span>Derrotas: {losses}</span>
+      </div>
+
       <Board
         cells={cells}
         cellsStatus={cellsStatus}
